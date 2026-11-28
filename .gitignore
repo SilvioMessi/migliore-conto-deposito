@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+.venv/
+data/raw/
+__pycache__/
+*.pyc

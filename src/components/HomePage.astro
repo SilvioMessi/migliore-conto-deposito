@@ -1,0 +1,71 @@
+---
+import AccountsTable from './AccountsTable';
+import type { Account } from '../lib/calc';
+import { TAX, STAMP_PCT } from '../lib/calc';
+import { SITE } from '../config';
+import { LOCALES, getDictionary, homePath, format, type Locale } from '../i18n';
+
+interface Snapshot { updated: string; accounts: Account[] }
+
+// One JSON snapshot per spreadsheet version (named YYYYMMDD.json): the site shows the latest one.
+const snapshots = import.meta.glob<Snapshot>('../../data/snapshots/*.json', { eager: true, import: 'default' });
+const latestPath = Object.keys(snapshots).sort().at(-1);
+if (!latestPath) throw new Error('No data snapshot found in data/snapshots/');
+const data = snapshots[latestPath];
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = getDictionary(locale);
+const other: Locale = locale === 'it' ? 'en' : 'it';
+const updated = new Date(data.updated).toLocaleDateString(t.numberLocale, { day: 'numeric', month: 'long', year: 'numeric' });
+const title = format(t.meta.title, { site: SITE.domain });
+const canonical = SITE.url + homePath(locale);
+---
+<!doctype html>
+<html lang={t.htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={t.meta.description} />
+    <link rel="canonical" href={canonical} />
+    {LOCALES.map(l => <link rel="alternate" hreflang={l} href={SITE.url + homePath(l)} />)}
+    <link rel="alternate" hreflang="x-default" href={SITE.url + homePath('it')} />
+    <meta name="color-scheme" content="light dark" />
+  </head>
+  <body>
+    <header>
+      <nav class="lang"><a href={homePath(other)} hreflang={other} lang={other} title={getDictionary(other).switchTo.title}>{t.switchTo.label}</a></nav>
+      <h1>{SITE.domain}</h1>
+      <p>{t.header.intro}</p>
+      <p class="muted">{format(t.header.updated, { date: updated })}</p>
+    </header>
+    <main><AccountsTable client:load accounts={data.accounts} updated={data.updated} t={t.table} numberLocale={t.numberLocale} /></main>
+    <footer>
+      <p>{format(t.footer.source, { forum: 'FinanzaOnLine', curator: 'Dand' })}</p>
+      <p>{format(t.footer.disclaimer, { tax: TAX * 100, stamp: STAMP_PCT * 100 })}</p>
+    </footer>
+  </body>
+</html>
+<style is:global>
+  :root { --bg:#fff; --fg:#1a1d23; --muted:#667085; --line:#e4e7ec; --accent:#0b6e4f; --soft:#f6f8fa; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151a; --fg:#e8eaed; --muted:#9aa4b2; --line:#2a2f38; --accent:#4cc9a0; --soft:#1a1e25; } }
+  * { box-sizing: border-box; }
+  body { margin:0 auto; max-width:1100px; padding:1rem; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,sans-serif; }
+  h1 { margin:.5rem 0; font-size:1.8rem; color:var(--accent); }
+  .muted { color:var(--muted); font-size:.85rem; }
+  .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; align-items:end; margin:1rem 0; }
+  .filters label { display:flex; flex-direction:column; gap:.25rem; font-size:.85rem; }
+  .filters label.check { flex-direction:row; align-items:center; gap:.4rem; }
+  input[type=number], input[type=search], select { padding:.5rem; font:inherit; color:inherit; background:var(--soft); border:1px solid var(--line); border-radius:6px; }
+  .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; min-width:680px; }
+  th, td { padding:.6rem .75rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); position:sticky; top:0; }
+  th button { all:unset; cursor:pointer; font-weight:600; }
+  tr.row { cursor:pointer; } tr.row:hover { background:var(--soft); }
+  tr.detail td { background:var(--soft); font-size:.9rem; }
+  footer { margin:2rem 0; color:var(--muted); font-size:.85rem; }
+  a { color:var(--accent); }
+  nav.lang { text-align:right; }
+</style>

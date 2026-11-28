@@ -11,6 +11,20 @@ Latest thread (Cap. 26): <https://forum.finanzaonline.com/threads/conti-deposito
 
 ---
 
+## Deployment
+
+Pushing to `master` runs `.github/workflows/deploy.yml`, which builds the site and publishes it with GitHub Pages
+(*Settings → Pages → Source: GitHub Actions*). The workflow asks GitHub where the site is served
+(`actions/configure-pages`) and passes it to the build as `SITE_URL` and `BASE_PATH`:
+- with a custom domain set in *Settings → Pages* the site is served at the root of that domain;
+- without one it is served at `https://<user>.github.io/<repo>/`, and all links, assets and canonical URLs get the
+  `/<repo>` prefix automatically.
+
+So switching between the two needs no code change: only the custom domain setting, then re-run the workflow.
+Locally (`npm run dev`, `npm run build`) the variables are unset and the site is served at `/`.
+
+---
+
 ## Data pipeline
 
 No backend, no database. One spreadsheet version becomes one JSON file, and the files in git are the history.

@@ -19,7 +19,8 @@ const t = getDictionary(locale);
 const other: Locale = locale === 'it' ? 'en' : 'it';
 const updated = new Date(data.updated).toLocaleDateString(t.numberLocale, { day: 'numeric', month: 'long', year: 'numeric' });
 const title = format(t.meta.title, { site: SITE.domain });
-const canonical = SITE.url + homePath(locale);
+const absoluteHome = (l: Locale) => new URL(homePath(l), Astro.site).href;
+const canonical = absoluteHome(locale);
 ---
 <!doctype html>
 <html lang={t.htmlLang}>
@@ -29,8 +30,8 @@ const canonical = SITE.url + homePath(locale);
     <title>{title}</title>
     <meta name="description" content={t.meta.description} />
     <link rel="canonical" href={canonical} />
-    {LOCALES.map(l => <link rel="alternate" hreflang={l} href={SITE.url + homePath(l)} />)}
-    <link rel="alternate" hreflang="x-default" href={SITE.url + homePath('it')} />
+    {LOCALES.map(l => <link rel="alternate" hreflang={l} href={absoluteHome(l)} />)}
+    <link rel="alternate" hreflang="x-default" href={absoluteHome('it')} />
     <meta name="color-scheme" content="light dark" />
   </head>
   <body>

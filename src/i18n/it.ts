@@ -3,6 +3,7 @@ export const it = {
   numberLocale: 'it-IT',
   languageName: 'Italiano',
   switchTo: { label: 'English', title: 'Switch to English' },
+  theme: { toDark: 'Passa al tema scuro', toLight: 'Passa al tema chiaro' },
   meta: {
     title: '{site}: confronto tassi e rendimenti netti dei conti deposito',
     description:

@@ -5,6 +5,7 @@ export const en: Dictionary = {
   numberLocale: 'en-GB',
   languageName: 'English',
   switchTo: { label: 'Italiano', title: 'Passa all’italiano' },
+  theme: { toDark: 'Switch to dark theme', toLight: 'Switch to light theme' },
   meta: {
     title: '{site}: compare Italian deposit account rates and net yields',
     description:

@@ -31,7 +31,7 @@ TAX = 0.26  # substitute tax on interest, as used by the spreadsheet
 
 # Keys written to the snapshot, in this order. Everything else is only used while processing.
 SNAPSHOT_KEYS = ["bank", "account", "type", "early_exit", "months", "days", "interest_paid",
-                 "capitalization", "gross_rate", "max_amount", "stamp_duty", "stamp_fixed_eur",
+                 "capitalization", "gross_rate", "max_amount", "min_amount", "stamp_duty", "stamp_fixed_eur",
                  "stamp_count", "promo_end", "info_sheet_date", "notes"]
 
 
@@ -61,13 +61,22 @@ def parse_account(row, idx, amount, stamp_pct):
     d["type"] = TYPES[(d["type"] or "").lower().split()[0]]
     d["interest_paid"] = INTEREST_PAID[d["interest_paid"]]
 
-    # Promo cap: "Max 15.000" in the rate column; the real rate is in "Inserimento Tasso annuo lordo".
-    d["max_amount"] = None
+    # Amount limits: the sheet writes "Max 15.000" (rate valid up to that amount) or "Min. 50.000" (rate valid
+    # from that amount) in the rate column; the real rate is then in "Inserimento Tasso annuo lordo".
+    d["max_amount"] = d["min_amount"] = None
     if isinstance(d["gross_rate"], str):
-        m = re.search(r"([\d.]+)", d["gross_rate"])
-        d["max_amount"] = int(m.group(1).replace(".", "")) if m else None
+        m = re.fullmatch(r"(Max|Min)\.?\s*([\d.]+)", d["gross_rate"], re.IGNORECASE)
+        assert m, f"unrecognised text in the rate column for {d['bank']} / {d['account']}: {d['gross_rate']!r}"
+        limit = int(m.group(2).replace(".", ""))
+        d["max_amount" if m.group(1).lower() == "max" else "min_amount"] = limit
         rate = d["gross_rate_input"]
         d["gross_rate"] = rate if isinstance(rate, (int, float)) else None
+
+    # The sheet is typed by hand: a promo end that is not a real date (e.g. text like "31/09/2027") is dropped,
+    # not guessed, and reported so that it can be checked against the bank's information sheet.
+    if isinstance(d["promo_end"], str) and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d["promo_end"]):
+        print(f"warning: invalid promo end {d['promo_end']!r} ignored for {d['bank']} / {d['account']}")
+        d["promo_end"] = None
 
     # Stamp duty is 0.2% of the amount, except a fixed amount on current accounts.
     annual_stamp = d["stamp_duty_annual"] or 0
@@ -77,7 +86,7 @@ def parse_account(row, idx, amount, stamp_pct):
     # How many times stamp duty is charged over the term (can be fractional, pro-rata):
     # (interest after tax - sheet's net yield at maturity) / annual stamp, at the sheet's reference amount.
     interest_after_tax = amount * (d["gross_rate"] or 0) / 100 * (1 - TAX) * d["days"] / 365
-    if annual_stamp and not d["max_amount"]:
+    if annual_stamp and not (d["max_amount"] or d["min_amount"]):
         d["stamp_count"] = round((interest_after_tax - d["net_yield_maturity"]) / annual_stamp, 3)
     else:
         d["stamp_count"] = 0.0

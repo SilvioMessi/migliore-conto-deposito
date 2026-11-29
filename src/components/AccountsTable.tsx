@@ -37,6 +37,7 @@ export default function AccountsTable({ accounts, updated, t, numberLocale }: Pr
       .map((account, index) => ({ account, index, result: compute(account, amount) }))
       .filter(({ account: a }) =>
         (a.gross_rate ?? 0) > 0 &&
+        (a.min_amount == null || amount >= a.min_amount) &&
         (showExpired || !isExpired(a, updated)) &&
         (type === 'all' || a.type === type) &&
         (months === 'all' || a.months === months) &&

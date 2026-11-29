@@ -53,6 +53,9 @@ The checks are a separate step: the build never runs them, so run them yourself 
    with 0 errors; read the warnings too. Needs `node` and `npm ci` (it runs the site's formula).
 5. Commit the new snapshot. Pushing to `master` builds and deploys to GitHub Pages.
 
+To redo everything at once (extract every spreadsheet in `data/raw/`, then validate the whole history), for example
+after changing a script: `.venv/bin/python tools/rebuild_all.py`.
+
 The site always shows the snapshot with the highest date. **Do not delete old snapshots: they are the rate history.**
 Snapshots are sorted by bank, account and term (not by the sheet's ranking) and written one account per line,
 so `git diff` between two snapshots shows exactly which rates changed.
@@ -75,17 +78,19 @@ sheet's reference amount (`D1`, 50 000 € at the time of writing) and are not s
    | `early_exit`, `stamp_duty` | `Sì` / `Sì (cc)` / `No` | `true` / `false` |
    | `type` | `Vincolato`, `Libero`, `Semi libero` | `fixed`, `free`, `semi_free` |
    | `interest_paid` | `Post`, `Ant` | `arrears`, `advance` |
-   | `gross_rate` | number, or text like `Max 15.000` | see below |
+   | `gross_rate` | number, or text like `Max 15.000` / `Min. 50.000` | see below |
 
-   *Promo caps:* some promotions only apply up to a maximum amount, and the sheet writes it in the rate column
-   (`Max 15.000`). The cap goes to `max_amount` and the real rate is taken from `Inserimento Tasso annuo lordo`.
+   *Amount limits:* some rates only apply up to a maximum amount (`Max 15.000`) or from a minimum amount
+   (`Min. 50.000`), and the sheet writes the limit in the rate column. It goes to `max_amount` or `min_amount` and the
+   real rate is taken from `Inserimento Tasso annuo lordo`. Any other text in that column makes the script stop with
+   an error naming the account, instead of guessing.
 4. **Derived fields**, needed to recompute yields for any amount:
    - `stamp_fixed_eur`: stamp duty is normally 0.2 % of the amount; current accounts pay a fixed amount (34.20 €)
      that must not scale with the amount. `null` when the normal rule applies.
    - `stamp_count`: how many times stamp duty is charged over the whole term. It depends on the bank (per
      statement period, pro-rata on the days, once at closing…), so it is inferred per row as
      `(interest after 26 % tax − sheet's net yield at maturity) / annual stamp`, e.g. `0`, `1`, `5.003` or
-     `1.499` (pro-rata). `0` when no stamp applies or when `max_amount` is set.
+     `1.499` (pro-rata). `0` when no stamp applies or when `max_amount` / `min_amount` is set.
 5. **Sorting and writing** the snapshot (see above).
 
 ### Snapshot schema
@@ -102,6 +107,7 @@ sheet's reference amount (`D1`, 50 000 € at the time of writing) and are not s
 | `capitalization` | string | Sheet code: `G` daily, `M` monthly, `T` quarterly, `S` half-yearly, `A` annual, `FV` end of term, `IV` start of term; combinations like `T/FV` also exist. Informational only |
 | `gross_rate` | number (%) | Gross annual rate |
 | `max_amount` | number \| null | Amount above which the promotional rate does not apply |
+| `min_amount` | number \| null | Minimum amount needed to get the rate; the site hides the offer below it |
 | `stamp_duty` | boolean | Stamp duty paid by the customer |
 | `stamp_fixed_eur`, `stamp_count` | number | See *Derived fields* |
 | `promo_end` | ISO date \| null | End of the promotion; `null` = no end date |
@@ -110,8 +116,7 @@ sheet's reference amount (`D1`, 50 000 € at the time of writing) and are not s
 
 To follow one product over time, match accounts across snapshots on the identity key
 `bank` + `account` + `months` + `early_exit` + `capitalization`. The first three are **not** enough: the same product
-can appear twice with the same term, differing only in early withdrawal or capitalisation (14 cases in the
-2026-11-26 sheet). The validator fails if the key is not unique inside a snapshot. A change in `early_exit` or
+can appear twice with the same term, differing only in early withdrawal or capitalisation. The validator fails if the key is not unique inside a snapshot. A change in `early_exit` or
 `capitalization` makes a product look like a new one.
 
 ### How the yield is recomputed (`src/lib/calc.ts`)
@@ -152,15 +157,17 @@ formula could silently drift from it). It is not a comparison between JavaScript
 What the checks do **not** prove:
 - Spreadsheets that are no longer in `data/raw/` can only be structure- and history-checked (this is said in the output).
   Keep the `.xlsx` files locally if you want the full check on the whole history; they are not tracked by git.
-- Rows with a promo cap (`max_amount`, 6 in the 2026-11-26 sheet) are **skipped** in the yield check: the sheet shows
-  a yield of 0 for them (its rate cell is text), so the site's figure for them is our own estimate, not verified.
+- Rows with a `max_amount` or `min_amount` are **skipped** in the
+  yield check: the sheet shows a yield of 0 for them (its rate cell is text), so the site's figure for them is our own
+  estimate, not verified.
+- A `promo_end` that is not a real date (a typo in the sheet, e.g. a non-existent day) is dropped with a warning printed by
+  the extraction, so that product looks like it has no end date. An information-sheet date later than the snapshot
+  date is only a warning in the validator (editions with a future effective date exist).
 - `stamp_count` is derived from the sheet's "net at maturity", so the maturity check cannot catch a wrong
   derivation; the *annual* check is independent, and `stamp_count` is only range-checked (at most one stamp per year
   for deposits, up to four for current accounts, which the sheet charges more often).
 - Everything is checked at the sheet's reference amount (50 000 €). Other amounts rely on the formula being linear
   in the amount, as described above.
-
-Result on the 2026-11-26 sheet: 524 rows compared, 0 errors, 0 warnings (530 rows, 75 banks).
 
 ### Known limits
 

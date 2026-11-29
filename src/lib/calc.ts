@@ -3,7 +3,7 @@ export type AccountType = 'fixed' | 'free' | 'semi_free';
 export interface Account {
   bank: string; account: string; type: AccountType; early_exit: boolean;
   months: number; days: number; interest_paid: 'arrears' | 'advance'; capitalization: string;
-  gross_rate: number | null; max_amount: number | null;
+  gross_rate: number | null; max_amount: number | null; min_amount: number | null;
   stamp_duty: boolean; stamp_fixed_eur: number | null; stamp_count: number;
   promo_end: string | null; info_sheet_date: string | null; notes: string | null;
 }

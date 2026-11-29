@@ -11,7 +11,7 @@ and, when the original spreadsheet is still in data/raw (named in the snapshot's
   3. rebuild     re-running the extraction gives exactly the committed snapshot
   4. yields      the website's formula (src/lib/calc.ts, run with node) reproduces the spreadsheet's own
                  "Rend. Netto Annuo" and "Rend. Netto Scadenza" for every row, at the sheet's reference amount
-                 (rows with a promo cap `max_amount` are skipped: the sheet shows 0 for them)
+                 (rows with a `max_amount` or `min_amount` are skipped: the sheet shows 0 for them)
 
 Errors make the exit code 1; warnings are only printed (look at them, they may be real data changes).
 """
@@ -76,7 +76,8 @@ def check_structure(name, snap, rep):
         elif a["months"] == 0 and a["days"] != 365: rep.warn(w, f"free account with days={a['days']}")
         rate = a["gross_rate"]
         if not isinstance(rate, (int, float)) or not 0 <= rate <= 15: rep.error(w, f"implausible gross_rate {rate!r}")
-        if a["max_amount"] is not None and not a["max_amount"] > 0: rep.error(w, f"bad max_amount {a['max_amount']!r}")
+        for f in ("max_amount", "min_amount"):
+            if a[f] is not None and not a[f] > 0: rep.error(w, f"bad {f} {a[f]!r}")
         # Stamp duty is charged at most once a year on deposits; current accounts (fixed stamp) are charged
         # more often by the sheet (e.g. quarterly), so allow up to 4 charges a year for them.
         count = a["stamp_count"]
@@ -87,7 +88,8 @@ def check_structure(name, snap, rep):
         for f in ("promo_end", "info_sheet_date"):
             if a[f] is not None and not is_iso_date(a[f]): rep.error(w, f"{f} is not an ISO date: {a[f]!r}")
         if a["info_sheet_date"] and a["info_sheet_date"] > snap["updated"]:
-            rep.error(w, f"information sheet ({a['info_sheet_date']}) newer than the snapshot ({snap['updated']})")
+            # legitimate: an information sheet already published with a future effective date
+            rep.warn(w, f"information sheet ({a['info_sheet_date']}) newer than the snapshot ({snap['updated']})")
         if key(a) in seen: rep.error(w, f"duplicate identity key {key(a)}")
         seen.add(key(a))
 
@@ -139,8 +141,8 @@ def check_against_excel(name, snap_path, snap, xlsx, rep):
     sheet = sheet_yields(xlsx)
     checked = skipped = 0
     for a, r in zip(snap["accounts"], site):
-        if a["max_amount"]:
-            skipped += 1   # capped promos: the sheet shows 0 (its rate cell is text), so there is nothing to compare
+        if a["max_amount"] or a["min_amount"]:
+            skipped += 1   # rows with a max/min amount: the sheet shows 0 (its rate cell is text), nothing to compare
             continue
         expected = sheet.get(key(a))
         w = f"{name} {a['bank']} / {a['account']} / {a['months']}m"
@@ -178,7 +180,7 @@ def main():
         if xlsx.is_file():
             n, skipped = check_against_excel(p.stem, p, snap, xlsx, rep)
             print(f"{p.name}: {len(snap['accounts'])} accounts; compared with {xlsx.name}: "
-                  f"{n} rows checked, {skipped} capped-promo rows skipped")
+                  f"{n} rows checked, {skipped} rows with a min/max amount skipped")
         else:
             print(f"{p.name}: {len(snap['accounts'])} accounts; {snap.get('source_file')} not in {args.raw_dir}, spreadsheet checks skipped")
     check_history(snaps, rep)

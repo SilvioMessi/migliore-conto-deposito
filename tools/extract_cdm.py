@@ -88,6 +88,10 @@ def parse_account(row, idx, amount, stamp_pct):
     interest_after_tax = amount * (d["gross_rate"] or 0) / 100 * (1 - TAX) * d["days"] / 365
     if annual_stamp and not (d["max_amount"] or d["min_amount"]):
         d["stamp_count"] = round((interest_after_tax - d["net_yield_maturity"]) / annual_stamp, 3)
+    elif annual_stamp:
+        # Rows with an amount limit: the sheet shows a yield of 0, so there is nothing to derive the count from.
+        # Estimate one charge per year of the term (one for free accounts).
+        d["stamp_count"] = round(d["months"] / 12, 3) if d["months"] else 1.0
     else:
         d["stamp_count"] = 0.0
     return d

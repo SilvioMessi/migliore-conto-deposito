@@ -66,6 +66,22 @@ const canonical = absoluteHome(locale);
   th button { all:unset; cursor:pointer; font-weight:600; }
   tr.row { cursor:pointer; } tr.row:hover { background:var(--soft); }
   tr.detail td { background:var(--soft); font-size:.9rem; }
+  .stale { margin:.5rem 0; padding:.5rem .75rem; border:1px solid #f79009; border-radius:8px; color:#b54708; font-size:.9rem; }
+  @media (prefers-color-scheme: dark) { .stale { color:#fdb022; } }
+  .badge { display:inline-block; padding:.1rem .5rem; border-radius:999px; font-size:.8rem; white-space:nowrap; border:1px solid var(--line); }
+  .badge.stamp { border-color:#d92d20; color:#d92d20; }
+  .badge.nostamp { border-color:var(--accent); color:var(--accent); }
+  @media (prefers-color-scheme: dark) { .badge.stamp { border-color:#f97066; color:#f97066; } }
+  button.toggle { background:none; border:1px solid var(--line); border-radius:6px; width:2rem; height:2rem; cursor:pointer; color:var(--fg); font-size:1rem; }
+  button.toggle:hover { background:var(--soft); }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .calc-grid { display:flex; flex-wrap:wrap; gap:1.5rem; margin-bottom:.75rem; }
+  .calc p.muted { max-width:26rem; margin:.4rem 0 0; }
+  .calc h4 { margin:0 0 .25rem; font-size:.95rem; }
+  .calc table { min-width:0; width:auto; }
+  .calc th, .calc td { padding:.15rem .75rem .15rem 0; border:0; text-align:left; font-weight:normal; background:none; position:static; }
+  .calc td { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .calc tr.total th, .calc tr.total td { font-weight:700; border-top:1px solid var(--line); }
   footer { margin:2rem 0; color:var(--muted); font-size:.85rem; }
   a { color:var(--accent); }
   nav.lang { text-align:right; }

@@ -86,11 +86,13 @@ sheet's reference amount (`D1`, 50 000 € at the time of writing) and are not s
    an error naming the account, instead of guessing.
 4. **Derived fields**, needed to recompute yields for any amount:
    - `stamp_fixed_eur`: stamp duty is normally 0.2 % of the amount; current accounts pay a fixed amount (34.20 €)
-     that must not scale with the amount. `null` when the normal rule applies.
+     that must not scale with the amount and, as in the sheet, is due only when the amount is above 5 000 €
+     (`STAMP_FIXED_MIN_AMOUNT` in `src/lib/calc.ts`). `null` when the normal rule applies; deposits pay 0.2 % at any amount.
    - `stamp_count`: how many times stamp duty is charged over the whole term. It depends on the bank (per
      statement period, pro-rata on the days, once at closing…), so it is inferred per row as
      `(interest after 26 % tax − sheet's net yield at maturity) / annual stamp`, e.g. `0`, `1`, `5.003` or
-     `1.499` (pro-rata). `0` when no stamp applies or when `max_amount` / `min_amount` is set.
+     `1.499` (pro-rata). `0` when no stamp applies. For rows with `max_amount` / `min_amount` the sheet shows no
+     yield to derive it from, so it is estimated as one charge per year of the term (`months / 12`, 1 for free accounts).
 5. **Sorting and writing** the snapshot (see above).
 
 ### Snapshot schema
@@ -123,7 +125,7 @@ can appear twice with the same term, differing only in early withdrawal or capit
 
 ```
 base        = min(amount, max_amount)            (amount if there is no cap)
-stamp       = stamp_fixed_eur ?? 0.2 % × amount  (only if stamp_duty is true)
+stamp       = stamp_fixed_eur (only above 5 000 €) ?? 0.2 % × amount   (only if stamp_duty is true)
 net annual  = base × gross_rate × (1 − 26 %) − stamp
 net at end  = base × gross_rate × (1 − 26 %) × days / 365 − stamp_count × stamp
 ```
@@ -172,7 +174,10 @@ What the checks do **not** prove:
 ### Known limits
 
 - **Expired promotions are kept in the snapshot** (the sheet lists them with rate `0`). The site hides rows with
-  `promo_end` before the snapshot date and rows with rate `0`.
+  `promo_end` before the **visitor's current date** (checked in the browser, not the snapshot date, so a promotion that
+  ended after the last data update stops showing) and rows with rate `0`. The rates themselves still age until a new
+  snapshot is added (the update is manual), so the site shows a warning when the data is at least 14 days old
+  (`STALE_AFTER_DAYS` in `src/components/AccountsTable.tsx`).
 - **`stamp_count` is inferred, not read.** If the sheet changes how it charges stamp duty, check the new file.
 - **The 26 % tax is hard-coded** in the script and in `src/lib/calc.ts`; the stamp-duty percentage is read from the sheet.
 - Data is community-maintained and must be checked against each bank's information sheet; the site credits the
